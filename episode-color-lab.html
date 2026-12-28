@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>出来事① 文字色テスト</title>
+
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+
+    body {
+      max-width: 650px;
+      margin: 0 auto;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+    }
+
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 150px;
+      padding: 12px;
+      border: 1px solid #888;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    button {
+      min-height: 44px;
+      margin: 6px 5px 0 0;
+      padding: 8px 12px;
+      font-size: 16px;
+    }
+
+    .preview {
+      min-height: 100px;
+      margin: 8px 0 16px;
+      padding: 12px;
+      border: 1px solid #888;
+      border-radius: 10px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .red {
+      color: #b42318;
+    }
+
+    .blue {
+      color: #175cd3;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .red {
+        color: #ff9b94;
+      }
+
+      .blue {
+        color: #8ab8ff;
+      }
+    }
+
+    #status {
+      min-height: 2em;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🧪 出来事① 文字色テスト</h1>
+
+  <p>
+    このページはテスト専用です。架空の文章だけを使ってください。
+    本体の日記は読み書きしません。
+  </p>
+
+  <label for="event-one"><strong>出来事①</strong></label>
+
+  <textarea id="event-one"></textarea>
+
+  <div>
+    <button type="button" data-color="red">🔴 赤</button>
+    <button type="button" data-color="blue">🔵 青</button>
+    <button type="button" data-color="">標準色</button>
+  </div>
+
+  <p><strong>色の確認</strong>（入力欄ではなく、こちらに色を表示します）</p>
+  <div id="preview" class="preview"></div>
+
+  <div>
+    <button type="button" id="save">💾 テスト保存</button>
+    <button type="button" id="load">📂 テスト読込</button>
+  </div>
+
+  <p id="status" aria-live="polite"></p>
+
+  <script>
+    'use strict';
+
+    /*
+     * このページ専用の保存先です。
+     * 本体の DiaryDB は使用しません。
+     */
+    const TEST_DB = 'KokoroEpisodeColorLab';
+    const TEST_STORE = 'records';
+    const TEST_KEY = 'sample';
+
+    const field = document.getElementById('event-one');
+    const preview = document.getElementById('preview');
+    const status = document.getElementById('status');
+
+    /*
+     * 架空の思考記録。
+     * 分析3項目、移行済みの印、出来事②③も確認用に入れています。
+     */
+    let record = {
+      date: '2026-01-01',
+      episodes: [
+        {
+          event: '今日は、相手の話を落ち着いて聞けた。',
+          praise: '最後まで話を聞けた',
+          common: '共通点のテスト',
+          insight: '気づきのテスト',
+          action: '改善策のテスト',
+          sourceKey: 'test-source',
+          eventColors: []
+        },
+        {
+          event: '出来事②のテスト',
+          praise: '出来事②の自分褒め',
+          common: '出来事②の分析'
+        },
+        {
+          event: '出来事③のテスト',
+          praise: '出来事③の自分褒め',
+          insight: '出来事③の分析'
+        }
+      ]
+    };
+
+    let currentText = '';
+    let colors = [];
+    let selectionStart = 0;
+    let selectionEnd = 0;
+
+    function say(message) {
+      status.textContent = message;
+    }
+
+    function renderPreview() {
+      preview.replaceChildren();
+
+      if (!currentText) {
+        preview.textContent = 'ここに色の確認表示が出ます。';
+        return;
+      }
+
+      let start = 0;
+
+      while (start < currentText.length) {
+        const color = colors[start] || '';
+        let end = start + 1;
+
+        while (
+          end < currentText.length &&
+          (colors[end] || '') === color
+        ) {
+          end++;
+        }
+
+        const span = document.createElement('span');
+
+        // 文章をHTMLとして実行せず、文字として表示します
+        span.textContent = currentText.slice(start, end);
+
+        if (color === 'red') span.className = 'red';
+        if (color === 'blue') span.className = 'blue';
+
+        preview.appendChild(span);
+        start = end;
+      }
+    }
+
+    /*
+     * 文章が編集されたとき、変わっていない前後の色を残します。
+     * 新しく入力された文字は標準色にします。
+     */
+    function syncText() {
+      const next = field.value;
+
+      if (next === currentText) return;
+
+      const limit = Math.min(currentText.length, next.length);
+
+      let prefix = 0;
+      while (
+        prefix < limit &&
+        currentText[prefix] === next[prefix]
+      ) {
+        prefix++;
+      }
+
+      let suffix = 0;
+      while (
+        suffix < currentText.length - prefix &&
+        suffix < next.length - prefix &&
+        currentText[currentText.length - 1 - suffix] ===
+          next[next.length - 1 - suffix]
+      ) {
+        suffix++;
+      }
+
+      const addedLength = next.length - prefix - suffix;
+      const nextColors = colors.slice(0, prefix);
+
+      for (let i = 0; i < addedLength; i++) {
+        nextColors.push('');
+      }
+
+      if (suffix > 0) {
+        nextColors.push(
+          ...colors.slice(currentText.length - suffix)
+        );
+      }
+
+      currentText = next;
+      colors = nextColors;
+      renderPreview();
+    }
+
+    function rememberSelection() {
+      if (document.activeElement !== field) return;
+
+      selectionStart = field.selectionStart;
+      selectionEnd = field.selectionEnd;
+    }
+
+    field.addEventListener('input', () => {
+      syncText();
+      rememberSelection();
+    });
+
+    field.addEventListener('select', rememberSelection);
+    field.addEventListener('keyup', rememberSelection);
+
+    field.addEventListener('touchend', () => {
+      setTimeout(rememberSelection, 0);
+    });
+
+    document.addEventListener('selectionchange', rememberSelection);
+
+    document.querySelectorAll('button[data-color]').forEach((button) => {
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+      });
+
+      button.addEventListener('click', () => {
+        syncText();
+
+        if (
+          selectionStart < 0 ||
+          selectionEnd > currentText.length ||
+          selectionStart >= selectionEnd
+        ) {
+          say('先に出来事①の文字を長押しして選択してください。');
+          return;
+        }
+
+        for (let i = selectionStart; i < selectionEnd; i++) {
+          colors[i] = button.dataset.color;
+        }
+
+        renderPreview();
+        say('プレビューの色を変更しました。まだ保存していません。');
+      });
+    });
+
+    function rangesFromColors() {
+      const ranges = [];
+      let start = 0;
+
+      while (start < colors.length) {
+        const color = colors[start] || '';
+        let end = start + 1;
+
+        while (end < colors.length && (colors[end] || '') === color) {
+          end++;
+        }
+
+        if (color === 'red' || color === 'blue') {
+          ranges.push({ start, end, color });
+        }
+
+        start = end;
+      }
+
+      return ranges;
+    }
+
+    function loadRecordIntoScreen() {
+      const episode = record.episodes[0];
+
+      field.value = String(episode.event || '');
+      currentText = field.value;
+      colors = Array(currentText.length).fill('');
+
+      const ranges = Array.isArray(episode.eventColors)
+        ? episode.eventColors
+        : [];
+
+      ranges.forEach((range) => {
+        if (!range) return;
+
+        const { start, end, color } = range;
+
+        if (
+          !Number.isInteger(start) ||
+          !Number.isInteger(end) ||
+          start < 0 ||
+          end > currentText.length ||
+          start >= end ||
+          !['red', 'blue'].includes(color)
+        ) {
+          return;
+        }
+
+        for (let i = start; i < end; i++) {
+          colors[i] = color;
+        }
+      });
+
+      selectionStart = 0;
+      selectionEnd = 0;
+      renderPreview();
+    }
+
+    function openTestDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(TEST_DB, 1);
+
+        request.onupgradeneeded = () => {
+          const db = request.result;
+
+          if (!db.objectStoreNames.contains(TEST_STORE)) {
+            db.createObjectStore(TEST_STORE);
+          }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function saveRecord() {
+      syncText();
+
+      // 出来事①の本文と色情報だけを更新します
+      record.episodes[0] = {
+        ...record.episodes[0],
+        event: currentText,
+        eventColors: rangesFromColors()
+      };
+
+      const db = await openTestDB();
+
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(TEST_STORE, 'readwrite');
+
+          tx.objectStore(TEST_STORE).put(record, TEST_KEY);
+
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(
+            tx.error || new Error('テスト保存が中断されました')
+          );
+        });
+      } finally {
+        db.close();
+      }
+    }
+
+    async function readRecord() {
+      const db = await openTestDB();
+
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(TEST_STORE, 'readonly');
+          const request = tx.objectStore(TEST_STORE).get(TEST_KEY);
+
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      } finally {
+        db.close();
+      }
+    }
+
+    function checkOtherData() {
+      const episodes = record.episodes;
+
+      return (
+        episodes.length === 3 &&
+        episodes[0].praise === '最後まで話を聞けた' &&
+        episodes[0].common === '共通点のテスト' &&
+        episodes[0].insight === '気づきのテスト' &&
+        episodes[0].action === '改善策のテスト' &&
+        episodes[0].sourceKey === 'test-source' &&
+        episodes[1].event === '出来事②のテスト' &&
+        episodes[1].common === '出来事②の分析' &&
+        episodes[2].event === '出来事③のテスト' &&
+        episodes[2].insight === '出来事③の分析'
+      );
+    }
+
+    document.getElementById('save').addEventListener('click', async () => {
+      try {
+        await saveRecord();
+        say('テスト保存しました。ページを開き直して読み込めます。');
+      } catch (err) {
+        console.error('テスト保存エラー', err);
+        say('テスト保存に失敗しました。');
+      }
+    });
+
+    document.getElementById('load').addEventListener('click', async () => {
+      if (!confirm('現在の入力を、保存したテスト内容に置き換えますか？')) {
+        return;
+      }
+
+      try {
+        const saved = await readRecord();
+
+        if (!saved || !Array.isArray(saved.episodes) || !saved.episodes[0]) {
+          say('テスト保存された記録がありません。');
+          return;
+        }
+
+        record = saved;
+        loadRecordIntoScreen();
+
+        if (checkOtherData()) {
+          say('読み込みました。出来事②③・分析・移行済みの印も残っています。');
+        } else {
+          say('読み込みましたが、確認用の他のデータに違いがあります。');
+        }
+      } catch (err) {
+        console.error('テスト読込エラー', err);
+        say('テスト内容の読み込みに失敗しました。');
+      }
+    });
+
+    loadRecordIntoScreen();
+  </script>
+</body>
+</html>
