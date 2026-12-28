@@ -2191,6 +2191,7 @@ function getThoughtEpisodes(record) {
         praise: (ep && ep.praise) || ''
       };
       if (ep && ep.sourceKey) item.sourceKey = ep.sourceKey;   // ★移行元の印を引き継ぐ
+      if (ep && Array.isArray(ep.eventColors)) item.eventColors = ep.eventColors;
       Object.assign(item, getEpisodeAnalysis(ep));             // ★追加：分析3項目も引き継ぐ
       return item;
 
