@@ -1,0 +1,1814 @@
+/* =========================================================
+   日記アプリ スタイルシート
+   ========================================================= */
+
+:root {
+  --color-bg: #f5f3ee;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f0ede6;
+  --color-primary: #4a7c6f;
+  --color-primary-dark: #375d53;
+  --color-danger: #c0554a;
+  --color-text: #2b2b2b;
+  --color-text-sub: #6b6b6b;
+  --color-border: #e0ddd4;
+  --color-accent: #e8b04b;
+  --shadow-soft: 0 2px 10px rgba(0,0,0,0.06);
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #16181a;
+    --color-surface: #1f2225;
+    --color-surface-alt: #26292c;
+    --color-primary: #6fb3a0;
+    --color-primary-dark: #5a9584;
+    --color-danger: #e07a6d;
+    --color-text: #ececec;
+    --color-text-sub: #a0a0a0;
+    --color-border: #33373b;
+    --color-accent: #f0c264;
+    --shadow-soft: 0 2px 10px rgba(0,0,0,0.4);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+               "Yu Gothic", Meiryo, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button, input, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+h1, h2, h3 { margin: 0; }
+
+.hidden { display: none !important; }
+
+/* ---------- PIN画面 ---------- */
+.pin-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: linear-gradient(160deg, var(--color-primary-dark), var(--color-primary));
+}
+
+.pin-screen[hidden] {
+  display: none;
+}
+
+.pin-card {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 36px 28px;
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+}
+
+.pin-icon { font-size: 40px; margin-bottom: 8px; }
+
+.pin-card h1 { font-size: 20px; margin-bottom: 6px; }
+
+.pin-message {
+  color: var(--color-text-sub);
+  font-size: 14px;
+  min-height: 20px;
+  margin: 4px 0 20px;
+}
+
+.pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.pin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--color-primary);
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.pin-dot.filled {
+  background: var(--color-primary);
+}
+
+.pin-dot.error {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+}
+
+.pin-hidden-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  height: 0;
+  width: 0;
+}
+
+.pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.pin-key {
+  padding: 18px 0;
+  font-size: 22px;
+  border-radius: var(--radius-md);
+  border: none;
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background 0.1s ease, transform 0.1s ease;
+}
+
+.pin-key:active {
+  background: var(--color-border);
+  transform: scale(0.96);
+}
+
+.pin-key-empty {
+  background: transparent;
+  pointer-events: none;
+}
+
+.pin-key-del { font-size: 18px; }
+
+.pin-key:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.pin-lock-msg {
+  margin-top: 18px;
+  color: var(--color-danger);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* ---------- アプリ全体レイアウト ---------- */
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app[hidden] {
+  display: none;
+}
+
+.app-header {
+  padding: 14px 20px calc(10px);
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  background: var(--color-primary);
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.app-header h1 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.app-main {
+  flex: 1;
+  padding: 16px 16px calc(90px + var(--safe-bottom));
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.view { display: none; }
+.view.active-view { display: block; animation: fadeIn 0.2s ease; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.view-title {
+  font-size: 20px;
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+
+/* ---------- タブバー ---------- */
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  padding-bottom: var(--safe-bottom);
+  z-index: 20;
+}
+
+.tab-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  padding: 10px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  color: var(--color-text-sub);
+}
+
+.tab-btn.active {
+  color: var(--color-primary);
+}
+
+.tab-icon { font-size: 20px; }
+.tab-label { font-size: 11px; }
+
+/* ---------- フォーム共通 ---------- */
+.form-row {
+  margin-bottom: 18px;
+}
+
+.form-row label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--color-text-sub);
+}
+
+.required {
+  color: var(--color-danger);
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--color-danger);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 4px;
+}
+
+.form-row-range {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.form-row-range > div {
+  flex: 1 1 0;
+  min-width: 0; /* ★これが無いと、iPhoneのSafariで日付・時刻入力欄が親の幅を突き破ってしまう */
+}
+
+.form-row-range input[type="date"],
+.form-row-range input[type="time"] {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+
+input[type="text"],
+input[type="date"],
+input[type="tel"],
+textarea {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 16px;
+  outline: none;
+}
+
+input[type="text"]:focus,
+input[type="date"]:focus,
+textarea:focus {
+  border-color: var(--color-primary);
+}
+
+textarea { resize: vertical; min-height: 120px; line-height: 1.6; }
+
+.date-input { color-scheme: light dark; }
+
+/* ---------- ボタン ---------- */
+.btn {
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 15px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.08s ease, opacity 0.15s ease;
+}
+.btn:active { transform: scale(0.98); }
+
+.btn-block { width: 100%; }
+
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.btn-secondary {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  margin-top: 10px;
+}
+
+.btn-danger {
+  background: transparent;
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+.btn-icon {
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* ---------- 気分ピッカー ---------- */
+.mood-picker {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mood-btn {
+  flex: 1;
+  font-size: 26px;
+  padding: 10px 0;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  background: var(--color-surface-alt);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.mood-btn.selected {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  transform: scale(1.08);
+}
+
+/* ---------- タグチップ ---------- */
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-chip {
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface-alt);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.tag-chip.selected {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ---------- 一覧 ---------- */
+.list-controls {
+  margin-bottom: 14px;
+}
+
+.entry-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.entry-item {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.08s ease;
+}
+
+.entry-item:active { transform: scale(0.99); }
+
+.entry-item-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  flex-wrap: wrap;
+}
+
+.entry-seq { color: var(--color-text-sub); font-weight: 600; }
+.entry-time { color: var(--color-text-sub); font-weight: 600; }
+.entry-mood { font-size: 17px; }
+.entry-title-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.entry-date-label { color: var(--color-text-sub); font-size: 13px; font-weight: 600; }
+
+.tag-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tag-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  color: var(--color-primary-dark);
+  border: 1px solid var(--color-border);
+  font-weight: 600;
+}
+
+.empty-msg {
+  text-align: center;
+  color: var(--color-text-sub);
+  padding: 30px 0;
+  font-size: 14px;
+}
+
+/* ---------- カレンダー ---------- */
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.cal-month-label {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-text-sub);
+  margin-bottom: 6px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-day {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  font-size: 14px;
+  gap: 3px;
+  position: relative;
+}
+
+.cal-day.empty {
+  background: transparent;
+  border: none;
+  cursor: default;
+}
+
+.cal-day.today {
+  border-color: var(--color-primary);
+  border-width: 2px;
+  font-weight: 700;
+}
+
+.cal-day.selected {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.cal-day.selected .cal-dot {
+  background: #fff;
+}
+
+/* ---------- 検索 ---------- */
+.search-form { margin-bottom: 18px; }
+
+/* ---------- 設定 ---------- */
+.settings-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 18px 16px;
+  margin-bottom: 16px;
+}
+
+.settings-card h3 {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+
+.settings-info {
+  font-size: 13px;
+  color: var(--color-text-sub);
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+.backup-warning {
+  background: rgba(224, 122, 109, 0.15);
+  color: var(--color-danger);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+/* ---------- 詳細モーダル ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 50;
+}
+
+.modal-overlay[hidden] {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .modal-overlay { align-items: center; }
+}
+
+.modal-card {
+  background: var(--color-surface);
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 22px 22px 0 0;
+  padding: 26px 22px calc(26px + var(--safe-bottom));
+  position: relative;
+  animation: slideUp 0.2s ease;
+}
+
+@media (min-width: 640px) {
+  .modal-card { border-radius: var(--radius-lg); }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: var(--color-surface-alt);
+  border: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.detail-meta {
+  color: var(--color-text-sub);
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0 30px 6px 0;
+}
+
+.detail-title {
+  font-size: 19px;
+  margin-bottom: 10px;
+  padding-right: 30px;
+  overflow-wrap: anywhere;
+}
+
+.detail-body {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  font-size: 15px;
+  margin: 14px 0 22px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- トースト ---------- */
+.toast {
+  position: fixed;
+  bottom: calc(100px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20,20,20,0.9);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  z-index: 100;
+  max-width: 90%;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+}
+
+/* 詳細モーダルのボタンを横並びに */
+.detail-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.btn-half {
+  flex: 1;
+}
+
+/* 編集モーダル：長いフォームがiPhone画面に収まるようスクロール可能にする */
+.modal-card-edit {
+  max-height: 90vh;
+  max-height: 92dvh; /* iOS Safariのアドレスバー対応（未対応ブラウザは上のvhが使われる） */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.modal-heading {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 0 0 1rem 0;
+}
+.edit-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+#edit-time {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border, #ccc);
+  border-radius: 8px;
+  font-size: 1rem;
+  box-sizing: border-box;
+  background: inherit;
+  color: inherit;
+}
+@media (prefers-color-scheme: dark) {
+  #edit-time {
+    background: #2a2a2a;
+    color: #f0f0f0;
+    border-color: #555;
+  }
+}
+/* タグ管理UI（設定タブ） */
+.tag-manage-form {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.tag-manage-form input {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border, #ccc);
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.tag-manage-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.tag-manage-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #eee;
+  padding: 0.3rem 0.4rem 0.3rem 0.7rem;
+  border-radius: 16px;
+  font-size: 0.9rem;
+}
+.tag-manage-item button {
+  background: none;
+  border: none;
+  color: #d33;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0 0.3rem;
+}
+@media (prefers-color-scheme: dark) {
+  .tag-manage-item { background: #3a3a3a; color: #eee; }
+  .tag-manage-form input { background: #2a2a2a; color: #eee; }
+}
+
+/* 一覧の各記録につける「ラケット感情へ」ボタン */
+.entry-item-actions {
+  margin-top: 0.5rem;
+  text-align: right;
+}
+.btn-racket-migrate {
+  background: rgba(74, 124, 111, 0.12);
+  border: 1px solid #4a7c6f;
+  color: #4a7c6f;
+  border-radius: 14px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .btn-racket-migrate { background: rgba(74, 124, 111, 0.25); color: #9fd6c4; }
+}
+
+.btn-thought-migrate {
+  background: #eef6f4;
+  color: #2f6f5c;
+  border: 1px solid #bfe0d4;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-right: 6px;
+}
+
+
+/* タブが6つになったので少し詰める */
+.tab-bar .tab-label { font-size: 0.65rem; }
+.tab-bar .tab-icon { font-size: 1.1rem; }
+/* ===== タブの並び替え（設定タブ） ===== */
+.tab-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.tab-order-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f5f5f5;
+  border: 1px solid var(--color-border, #ccc);
+  border-radius: 10px;
+  padding: 0.6rem 0.9rem;
+}
+.tab-order-name {
+  font-size: 0.95rem;
+}
+.tab-order-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+.tab-order-actions button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--color-border, #ccc);
+  background: #fff;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.tab-order-actions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+@media (prefers-color-scheme: dark) {
+  .tab-order-item { background: #2a2a2a; border-color: #555; }
+  .tab-order-actions button { background: #333; border-color: #555; color: #eee; }
+}
+/* ===== ラケット感情一覧（日記一覧と区別するデザイン） ===== */
+.racket-back-btn {
+  margin-bottom: 1rem;
+}
+.racket-entry-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.racket-entry-item {
+  border-left: 4px solid #8e44ad;
+  background: rgba(142, 68, 173, 0.05);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  cursor: pointer;
+}
+.racket-entry-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.3rem;
+}
+.racket-badge {
+  background: #8e44ad;
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.racket-entry-title {
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+.racket-preview {
+  font-size: 0.85rem;
+  color: var(--color-text-muted, #666);
+  line-height: 1.5;
+}
+.racket-preview strong {
+  color: #8e44ad;
+}
+.racket-entry-actions {
+  text-align: right;
+  margin-top: 0.5rem;
+}
+.btn-racket-delete {
+  background: none;
+  border: 1px solid #d33;
+  color: #d33;
+  border-radius: 12px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .racket-entry-item { background: rgba(142, 68, 173, 0.15); }
+  .racket-preview { color: #ccc; }
+}
+.biometric-container {
+  margin-top: 1.25rem;
+  text-align: center;
+}
+.btn-bio {
+  font-size: 0.95rem;
+}
+/* ===== 思考記録タブ：一覧 ===== */
+.thought-back-btn { margin-bottom: 1rem; }
+.thought-entry-list {
+  list-style: none; padding: 0; margin: 0.75rem 0 0 0;
+  display: flex; flex-direction: column; gap: 0.7rem;
+}
+.thought-entry-item {
+  border-left: 4px solid #2980b9;
+  background: rgba(41, 128, 185, 0.06);
+  border-radius: 10px; padding: 0.7rem 0.9rem; cursor: pointer;
+}
+.thought-entry-head {
+  display: flex; align-items: center; gap: 0.5rem;
+  flex-wrap: wrap; margin-bottom: 0.4rem;
+}
+.thought-badge {
+  background: #2980b9; color: #fff; font-size: 0.7rem;
+  padding: 0.15rem 0.5rem; border-radius: 10px; white-space: nowrap;
+}
+.thought-entry-scores {
+  display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem;
+  font-size: 0.8rem; color: var(--color-text-muted, #666); margin-bottom: 0.3rem;
+}
+.thought-entry-preview {
+  font-size: 0.85rem; color: var(--color-text-muted, #666);
+  overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.thought-entry-actions { text-align: right; margin-top: 0.5rem; }
+.btn-thought-delete {
+  background: none; border: 1px solid #d33; color: #d33;
+  border-radius: 12px; padding: 0.25rem 0.7rem; font-size: 0.78rem; cursor: pointer;
+}
+
+/* ===== 折りたたみガイド ===== */
+.thought-guide {
+  background: rgba(74, 124, 111, 0.08);
+  border: 1px solid rgba(74, 124, 111, 0.3);
+  border-radius: 10px; margin-bottom: 1.5rem; overflow: hidden;
+}
+.thought-guide summary {
+  padding: 0.8rem 1rem; font-weight: bold; color: #4a7c6f;
+  cursor: pointer; list-style: none; position: relative;
+}
+.thought-guide summary::-webkit-details-marker { display: none; }
+.thought-guide summary::after {
+  content: '▼'; position: absolute; right: 1rem; transition: transform 0.2s;
+}
+.thought-guide[open] summary::after { transform: rotate(180deg); }
+.thought-guide-content {
+  padding: 0 1rem 1rem 1rem; font-size: 0.85rem; line-height: 1.7;
+  color: var(--color-text-muted, #555);
+}
+.thought-guide-content p { margin: 0 0 0.7rem 0; }
+
+/* ===== 日付の年月日表示 ===== */
+.thought-date-display {
+  margin: 0.4rem 0 0 0; font-size: 0.95rem;
+  color: var(--color-text-muted, #666);
+}
+
+/* ===== スコアボタン(1〜10) ===== */
+.thought-score-row { margin-bottom: 1.1rem; }
+.thought-sublabel {
+  font-size: 0.85rem; color: var(--color-text-muted, #666);
+  display: block; margin: 0.4rem 0 0.2rem 0;
+}
+.thought-score-selector { margin-top: 0.3rem; margin-bottom: 0.5rem; }
+.thought-score-label {
+  display: inline-block; font-size: 1.05rem; font-weight: 700;
+  color: #2980b9; margin-bottom: 0.35rem; min-width: 4rem;
+}
+.thought-score-btns { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.thought-score-btns button {
+  width: 38px; height: 38px; border: 1px solid #ccc; background: #f5f5f5;
+  border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+}
+.thought-score-btns button.selected {
+  background: #2980b9; color: #fff; border-color: #2980b9;
+}
+
+/* ===== 気分スライダー ===== */
+#thought-mood { width: 100%; margin-top: 0.5rem; }
+.thought-mood-value {
+  text-align: center; font-size: 1.3rem; font-weight: 700;
+  margin-top: 0.3rem; color: #888;
+}
+.thought-mood-value.positive { color: #2980b9; }
+.thought-mood-value.negative { color: #c0392b; }
+
+.thought-form-actions {
+  display: flex; gap: 0.75rem; margin-top: 1.25rem;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .thought-entry-item { background: rgba(41, 128, 185, 0.18); }
+  .thought-entry-scores, .thought-entry-preview, .thought-date-display { color: #ccc; }
+  .thought-guide { background: rgba(159, 214, 196, 0.1); border-color: rgba(159, 214, 196, 0.25); }
+  .thought-guide summary { color: #9fd6c4; }
+  .thought-guide-content { color: #ccc; }
+  .thought-score-btns button { background: #2a2a2a; border-color: #555; color: #eee; }
+}
+/* ===== 検索対象の切り替えUI ===== */
+.search-target-selector {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.2rem;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 0.3rem;
+  border-radius: 10px;
+}
+.target-btn {
+  flex: 1;
+  text-align: center;
+  font-size: 0.82rem;
+  padding: 0.55rem 0.2rem;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--color-text-muted, #666);
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  transition: all 0.15s;
+}
+.target-btn.active {
+  background: #fff;
+  color: #4a7c6f;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+
+/* ===== 思考記録の平均点パネル ===== */
+.thought-averages-card {
+  background: rgba(41, 128, 185, 0.07);
+  border: 1px solid rgba(41, 128, 185, 0.22);
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 1.4rem;
+}
+.thought-averages-card h3 {
+  margin: 0 0 0.8rem 0;
+  font-size: 0.92rem;
+  color: #2980b9;
+  text-align: center;
+}
+.averages-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.avg-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.avg-item-label {
+  font-size: 0.86rem;
+  color: #555;
+}
+.avg-item-value {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #2980b9;
+  min-width: 3.6rem;
+  text-align: right;
+}
+.avg-item-value.mood-positive { color: #2980b9; }
+.avg-item-value.mood-negative { color: #c0392b; }
+.avg-item-value.mood-neutral  { color: #888; }
+.averages-note {
+  font-size: 0.72rem;
+  color: var(--color-text-muted, #888);
+  text-align: center;
+  margin: 0.6rem 0 0 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .avg-item { background: #2a2a2a; }
+  .avg-item-label { color: #aaa; }
+  .avg-item-value { color: #6ab0de; }
+}
+
+
+@media (prefers-color-scheme: dark) {
+  .search-target-selector { background: rgba(255, 255, 255, 0.1); }
+  .target-btn { color: #aaa; }
+  .target-btn.active { background: #3a3a3a; color: #9fd6c4; }
+  .thought-averages-card { background: rgba(41, 128, 185, 0.16); border-color: rgba(41, 128, 185, 0.32); }
+  .thought-averages-card h3 { color: #6ab0de; }
+  .avg-item { background: #2a2a2a; }
+  .avg-item-label { color: #aaa; }
+  .avg-item-value { color: #6ab0de; }
+  .averages-note { color: #999; }
+}
+
+/* ===== 「書く」フォームの時刻入力欄 ===== */
+.time-input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border, #ccc);
+  border-radius: 8px;
+  font-size: 1rem;
+  box-sizing: border-box;
+  background: inherit;
+  color: inherit;
+}
+@media (prefers-color-scheme: dark) {
+  .time-input {
+    background: #2a2a2a;
+    color: #f0f0f0;
+    border-color: #555;
+  }
+}
+.ocr-toolbar { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; flex-wrap: wrap; }
+.btn-ocr {
+  flex: 1; min-width: 0; padding: 0.55rem 0.5rem;
+  border: 1px solid #4a7c6f; background: rgba(74, 124, 111, 0.1); color: #4a7c6f;
+  border-radius: 10px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.btn-ocr-close { flex: none; width: 100%; background: rgba(200,50,50,0.1); border-color: #c0392b; color: #c0392b; margin-top: 0.5rem; }
+.ocr-preview-area { background: #f9f9f9; border: 1px solid #ddd; border-radius: 10px; padding: 0.8rem; margin-bottom: 0.8rem; }
+.ocr-guide { font-size: 0.82rem; color: #555; line-height: 1.6; margin: 0 0 0.7rem 0; background: rgba(74,124,111,0.1); border-radius: 8px; padding: 0.6rem 0.8rem; }
+.ocr-preview-img { width: 100%; border-radius: 8px; display: block; }
+@media (prefers-color-scheme: dark) {
+  .btn-ocr { background: rgba(159,214,196,0.15); color: #9fd6c4; border-color: #9fd6c4; }
+  .btn-ocr-close { background: rgba(200,80,80,0.2); color: #e07070; border-color: #e07070; }
+  .ocr-preview-area { background: #1e1e1e; border-color: #444; }
+  .ocr-guide { background: rgba(159,214,196,0.1); color: #ccc; }
+}
+/* ===== 心のメモタブ ===== */
+.voice-back-btn { margin-bottom: 1rem; }
+
+.voice-entry-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.voice-entry-item {
+  border-left: 4px solid #e67e22;
+  background: rgba(230, 126, 34, 0.06);
+  border-radius: 10px;
+  padding: 0.8rem 0.9rem;
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+.voice-entry-item:active { transform: scale(0.99); }
+
+.voice-entry-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.voice-badge {
+  background: #e67e22;
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.voice-entry-date {
+  font-size: 0.78rem;
+  color: var(--color-text-sub);
+}
+.voice-entry-preview {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--color-text);
+}
+.voice-entry-preview li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-entry-preview li::before {
+  content: '・';
+  color: #e67e22;
+}
+.voice-entry-more {
+  font-size: 0.78rem;
+  color: var(--color-text-sub);
+  margin-top: 0.2rem;
+}
+
+.voice-form-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.btn-voice-delete {
+  margin-top: 1rem;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+#voice-content { line-height: 1.7; }
+
+@media (prefers-color-scheme: dark) {
+  .voice-entry-item { background: rgba(230, 126, 34, 0.16); }
+}
+/* ===== 日付・時刻欄の重なり・はみ出しを、優先順位に関係なく強制的に解消する ===== */
+
+.form-row-range {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.form-row-range > div {
+  flex: none !important;
+  width: calc(50% - 4px) !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* クラス名指定・属性セレクタ指定の両方を重ねがけし、
+   どちらが実際にHTML側に付いていても確実に効かせる */
+.form-row-range .date-input,
+.form-row-range .time-input,
+.form-row-range input[type="date"],
+.form-row-range input[type="time"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding: 8px 4px !important;
+  font-size: 14px !important;
+}
+
+/* ===== 思考記録：日々の記録／期間分析の切り替え ===== */
+.thought-mode-selector {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.2rem;
+  background: rgba(0, 0, 0, 0.05);
+  padding: 0.3rem;
+  border-radius: 10px;
+}
+.thought-mode-selector[hidden] { display: none; }
+.thought-mode-btn {
+  flex: 1;
+  text-align: center;
+  font-size: 0.85rem;
+  padding: 0.55rem 0.2rem;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--color-text-sub);
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  transition: all 0.15s;
+}
+.thought-mode-btn.active {
+  background: #fff;
+  color: var(--color-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.seq-badge {
+  font-size: 0.8rem;
+  color: #2980b9;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+/* ===== 期間分析：一覧と参照カード ===== */
+.period-entry-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.period-entry-item {
+  border-left: 4px solid #16a085;
+  background: rgba(22, 160, 133, 0.06);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  cursor: pointer;
+}
+.period-entry-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+.period-badge {
+  background: #16a085;
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.period-preview-item {
+  font-size: 0.83rem;
+  color: var(--color-text-sub);
+  line-height: 1.5;
+  margin-bottom: 0.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.period-ref-accordion { margin-bottom: 1rem; }
+.period-ref-records-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.period-ref-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.82rem;
+}
+.period-ref-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+  color: var(--color-primary);
+}
+.period-ref-card-body {
+  margin: 0 0 0.3rem 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (prefers-color-scheme: dark) {
+  .thought-mode-selector { background: rgba(255, 255, 255, 0.1); }
+  .thought-mode-btn.active { background: #3a3a3a; color: #9fd6c4; }
+  .period-entry-item { background: rgba(22, 160, 133, 0.16); }
+}
+/* ===== 思考記録：出来事（最大3組）の入力ボックス ===== */
+.episode-box {
+  background: rgba(74, 124, 111, 0.04);
+  border: 1px solid rgba(74, 124, 111, 0.2);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.episode-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+.episode-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+.btn-remove-episode {
+  background: none;
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.episode-add-container { margin-bottom: 1.2rem; }
+.episode-count-badge {
+  background: #2980b9;
+  color: #fff;
+  font-size: 0.7rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.period-ref-ep-item {
+  border-top: 1px dashed var(--color-border);
+  padding-top: 0.4rem;
+  margin-top: 0.4rem;
+}
+.period-ref-ep-item:first-of-type {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+@media (prefers-color-scheme: dark) {
+  .episode-box { background: rgba(159, 214, 196, 0.08); border-color: rgba(159, 214, 196, 0.2); }
+}
+/* ===== 思考記録へ移行済みのボタン ===== */
+.btn-thought-migrate.migrated {
+  opacity: 0.55;
+  background: transparent;
+  border-style: dashed;
+  color: var(--color-text-sub);
+}
+/* ===== アプリバージョン表示 ===== */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.app-version {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+/* ===== 出来事ごとの分析入力欄 ===== */
+.episode-analysis {
+  margin-top: 16px;
+  margin-bottom: 0;
+}
+.episode-analysis .thought-guide-content {
+  padding-top: 8px;
+}
+.episode-analysis .form-row:last-child {
+  margin-bottom: 0;
+}
+
+/* 分析3項目の入力文字だけ赤にする（-webkit-text-fill-color は iOS Safari 対策） */
+textarea.episode-analysis-input {
+  color: #b42318;
+  -webkit-text-fill-color: #b42318;
+  caret-color: #b42318;
+  min-height: 100px;
+}
+/* 入力例は、入力した文字と区別するためグレー */
+textarea.episode-analysis-input::placeholder {
+  color: var(--color-text-sub);
+  -webkit-text-fill-color: var(--color-text-sub);
+  opacity: 0.8;
+}
+
+/* 期間分析の参照欄での分析表示 */
+.period-ref-analysis {
+  color: #b42318;
+}
+
+/* ダークモードでは、暗い背景で読める明るめの赤にする */
+@media (prefers-color-scheme: dark) {
+  textarea.episode-analysis-input {
+    color: #ff9b94;
+    -webkit-text-fill-color: #ff9b94;
+    caret-color: #ff9b94;
+  }
+  .period-ref-analysis {
+    color: #ff9b94;
+  }
+}
+/* ===== 出来事ごとの分析状況バッジ ===== */
+.episode-analysis summary {
+  padding-right: 2.5rem;   /* 右端の▼矢印とバッジが重ならないようにする */
+}
+
+.episode-analysis-status {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+/* 未分析：グレー */
+.episode-analysis-status[data-status="empty"] {
+  background: var(--color-surface-alt);
+  color: var(--color-text-sub);
+  border: 1px solid var(--color-border);
+}
+
+/* 一部分析（1/3・2/3）：オレンジ */
+.episode-analysis-status[data-status="partial"] {
+  background: #fff0d6;
+  color: #8a4b00;
+  border: 1px solid #f0c987;
+}
+
+/* 分析済み（3/3）：グリーン */
+.episode-analysis-status[data-status="complete"] {
+  background: #dff3e8;
+  color: #216443;
+  border: 1px solid #a8d8bd;
+}
+
+@media (prefers-color-scheme: dark) {
+  .episode-analysis-status[data-status="partial"] {
+    background: #49351d;
+    color: #ffd08a;
+    border-color: #7a5a2e;
+  }
+  .episode-analysis-status[data-status="complete"] {
+    background: #203e31;
+    color: #9de0b8;
+    border-color: #3d6a55;
+  }
+}
+/* ===== 思考記録内の3つの切り替え ===== */
+.thought-mode-selector {
+  flex-wrap: wrap;
+}
+.thought-mode-selector .thought-mode-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ===== 先生の助言 ===== */
+.advice-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.advice-card,
+.advice-reference-card {
+  border: 1px solid var(--color-border);
+  border-left: 4px solid #8062ad;
+  border-radius: 12px;
+  background: var(--color-surface);
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.advice-card.is-pinned {
+  border-left-color: #e67e22;
+  background: rgba(230, 126, 34, 0.08);
+}
+
+.advice-read > summary {
+  cursor: pointer;
+  color: var(--color-text);
+}
+.advice-card-label {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #8062ad;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.advice-card-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
+.advice-card-period {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-text-sub);
+}
+.advice-card-body {
+  margin-top: 16px;
+}
+.advice-text-section {
+  margin: 12px 0;
+}
+.advice-text-section > strong {
+  font-size: 13px;
+  color: var(--color-primary);
+}
+.advice-full-text {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.advice-edit-btn {
+  font-size: 13px;
+  padding: 9px 12px;
+}
+
+.advice-pin-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+.advice-pin-label input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+/* 期間分析内の参照欄 */
+#period-advice-reference > summary {
+  padding-right: 40px;
+}
+.advice-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.advice-reference-card {
+  margin-bottom: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .advice-card.is-pinned {
+    background: rgba(230, 126, 34, 0.18);
+  }
+}
+/* ===== 面談内の複数助言：編集画面 ===== */
+.meeting-item-editor {
+  margin: 0 0 14px;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid #8062ad;
+  border-radius: 12px;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.meeting-item-editor > summary {
+  padding: 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.meeting-item-fields {
+  padding: 4px 14px 16px;
+}
+.meeting-item-fields label input,
+.meeting-item-fields label textarea {
+  display: block;
+  margin-top: 8px;
+}
+.meeting-practice {
+  margin-bottom: 16px;
+}
+.meeting-practice > summary {
+  padding: 8px 0;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--color-text-sub);
+}
+.meeting-practice textarea {
+  margin-top: 8px;
+}
+.meeting-remove-item {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--color-danger);
+  background: transparent;
+  border: 1px solid var(--color-danger);
+}
+
+/* ===== 面談内の複数助言：読み返し画面 ===== */
+.meeting-read-item {
+  margin: 10px 0;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.meeting-read-item > summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.meeting-read-body {
+  padding-bottom: 10px;
+}
+/* ===== 思考記録一覧：出来事ごとの表示と分析状況 ===== */
+.thought-episode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.thought-episode-item {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+/* 本文は出来事ごとに最大2行。長文でも、②③が隠れない */
+.thought-episode-text {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.thought-episode-text strong {
+  margin-right: 6px;
+  color: #2980b9;
+}
+
+/* 各出来事の分析状況（入力フォームの折りたたみバッジと同じ言葉・同じ色） */
+.thought-episode-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.thought-episode-status[data-status="empty"] {
+  background: var(--color-surface-alt);
+  color: var(--color-text-sub);
+  border: 1px solid var(--color-border);
+}
+.thought-episode-status[data-status="partial"] {
+  background: #fff0d6;
+  color: #8a4b00;
+  border: 1px solid #f0c987;
+}
+.thought-episode-status[data-status="complete"] {
+  background: #dff3e8;
+  color: #216443;
+  border: 1px solid #a8d8bd;
+}
+
+/* カード上部：分析完了の件数バッジ */
+.analysis-total-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-surface-alt);
+  color: var(--color-text-sub);
+  border: 1px solid var(--color-border);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.analysis-total-badge.complete {
+  background: #dff3e8;
+  color: #216443;
+  border-color: #a8d8bd;
+}
+
+@media (prefers-color-scheme: dark) {
+  .thought-episode-status[data-status="partial"] {
+    background: #49351d;
+    color: #ffd08a;
+    border-color: #7a5a2e;
+  }
+  .thought-episode-status[data-status="complete"],
+  .analysis-total-badge.complete {
+    background: #203e31;
+    color: #9de0b8;
+    border-color: #3d6a55;
+  }
+}
+
+/* 記録一覧の日付欄：iPhoneでの横幅はみ出し対策 */
+#view-list .list-controls {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#view-list #list-date-picker {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* 思考記録の日付欄：iPhoneでの横幅はみ出し対策 */
+#view-thought #thought-date {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
