@@ -1,15 +1,15 @@
 'use strict';
 
 /*
- * テスト版専用：出来事①の文字色
+ * テスト版専用：出来事①〜③の文字色
  *
- * ・本番サイトでは動作しません。
- * ・出来事②③と先生の助言の入力欄は変更しません。
- * ・本文は通常の文字列として残し、色情報を別に保存します。
+ * 本番サイトでは動作しません。
+ * 本文は文字列として保存し、色情報を別に保存します。
  */
 (() => {
   const TEST_HOST = 'kokoro-test-hirokane.github.io';
   const TEST_PATH = '/kokoro-color-test/';
+  const INDEXES = [1, 2, 3];
 
   if (
     location.hostname !== TEST_HOST ||
@@ -23,68 +23,47 @@
     typeof setEpisodesToForm !== 'function' ||
     typeof getEpisodesFromForm !== 'function'
   ) {
-    console.error('文字色テスト：既存の思考記録関数が見つかりません');
+    console.error('文字色テスト：思考記録の関数が見つかりません');
     return;
   }
 
-  const field = document.getElementById('thought-event-1');
+  const fields = {};
+  const boxes = {};
 
-  if (!field) {
-    console.error('文字色テスト：出来事①の入力欄が見つかりません');
-    return;
+  for (const i of INDEXES) {
+    fields[i] = document.getElementById(`thought-event-${i}`);
+    boxes[i] = document.getElementById(`episode-box-${i}`);
+
+    if (!fields[i] || !boxes[i]) {
+      console.error(`文字色テスト：出来事${i}の欄が見つかりません`);
+      return;
+    }
   }
 
-  if (document.getElementById('episode-one-test-editor')) return;
+  // 二重に読み込まれた場合は、編集欄を重ねて作らない
+  if (document.getElementById('episode-color-editor-1')) return;
 
   const originalSetEpisodesToForm = setEpisodesToForm;
   const originalGetEpisodesFromForm = getEpisodesFromForm;
 
-  let selectedRange = null;
+  const editors = {};
+  const statuses = {};
+  const unsupported = {};
+  const selectedRanges = {};
+
   let composing = false;
-  let unsupportedStoredColors = false;
-
-  const panel = document.createElement('div');
-  panel.id = 'episode-one-test-panel';
-
-  panel.innerHTML = `
-    <p class="episode-one-test-note">
-      🧪 テスト版：文字を選んで色を指定してください。
-    </p>
-
-    <div
-      id="episode-one-test-editor"
-      class="episode-one-test-editor"
-      contenteditable="true"
-      role="textbox"
-      aria-label="出来事1"
-      aria-multiline="true"
-    ></div>
-
-    <div class="episode-one-test-buttons">
-      <button type="button" data-test-pick="red">🔴 赤</button>
-      <button type="button" data-test-pick="blue">🔵 青</button>
-      <button type="button" data-test-pick="normal">標準色</button>
-    </div>
-
-    <p id="episode-one-test-status" aria-live="polite"></p>
-  `;
-
-  field.insertAdjacentElement('afterend', panel);
-
-  const editor = document.getElementById('episode-one-test-editor');
-  const status = document.getElementById('episode-one-test-status');
 
   const style = document.createElement('style');
 
   style.textContent = `
-    .episode-one-test-note,
-    #episode-one-test-status {
+    .episode-color-note,
+    .episode-color-status {
       margin: 8px 0;
       font-size: 13px;
       color: var(--color-text-sub, #666);
     }
 
-    .episode-one-test-editor {
+    .episode-color-editor {
       box-sizing: border-box;
       width: 100%;
       min-height: 150px;
@@ -99,19 +78,19 @@
       overflow-wrap: anywhere;
     }
 
-    .episode-one-test-editor:focus {
+    .episode-color-editor:focus {
       outline: 2px solid var(--color-primary, #4a7c6f);
       outline-offset: 1px;
     }
 
-    .episode-one-test-buttons {
+    .episode-color-buttons {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 10px;
     }
 
-    .episode-one-test-buttons button {
+    .episode-color-buttons button {
       min-height: 44px;
       padding: 8px 12px;
       border: 1px solid var(--color-border, #aaa);
@@ -121,24 +100,24 @@
       font-size: 14px;
     }
 
-    #episode-one-test-editor [data-color-kind="red"] {
+    .episode-color-editor [data-color-kind="red"] {
       color: #b42318;
     }
 
-    #episode-one-test-editor [data-color-kind="blue"] {
+    .episode-color-editor [data-color-kind="blue"] {
       color: #175cd3;
     }
 
-    #episode-one-test-editor [data-color-kind="normal"] {
+    .episode-color-editor [data-color-kind="normal"] {
       color: var(--color-text, #222);
     }
 
     @media (prefers-color-scheme: dark) {
-      #episode-one-test-editor [data-color-kind="red"] {
+      .episode-color-editor [data-color-kind="red"] {
         color: #ff9b94;
       }
 
-      #episode-one-test-editor [data-color-kind="blue"] {
+      .episode-color-editor [data-color-kind="blue"] {
         color: #8ab8ff;
       }
     }
@@ -146,20 +125,12 @@
 
   document.head.appendChild(style);
 
-  /*
-   * 元のtextareaは既存の処理との連携用に残します。
-   * 見えない必須欄でブラウザの入力チェックが止まらないようにします。
-   * 空欄チェックは既存のJavaScript側で行います。
-   */
-  field.required = false;
-  field.hidden = true;
-
-  function say(message) {
-    status.textContent = message;
+  function say(i, message) {
+    if (statuses[i]) statuses[i].textContent = message;
   }
 
-  function fail(message) {
-    say(message);
+  function fail(message, i = 1) {
+    say(i, message);
 
     if (typeof showToast === 'function') {
       showToast(message, 5000);
@@ -168,9 +139,7 @@
     throw new Error(message);
   }
 
-  /*
-   * テストで使う赤・青・標準色だけを読み取ります。
-   */
+  /** 赤・青・標準色だけを読み取る */
   function readColor(element) {
     const direct = (
       element.style.color ||
@@ -204,20 +173,13 @@
 
     const saved = element.dataset.colorKind;
 
-    return ['red', 'blue', 'normal'].includes(saved)
-      ? saved
-      : '';
+    return ['red', 'blue', 'normal'].includes(saved) ? saved : '';
   }
 
-  /*
-   * HTMLをそのまま保存せず、文字・改行・色の情報に変換します。
-   */
+  /** HTMLをそのまま保存せず、文字・改行・色に変換する */
   function encodeNode(node) {
     if (node.nodeType === Node.TEXT_NODE) {
-      return {
-        type: 'text',
-        value: node.data
-      };
+      return { type: 'text', value: node.data };
     }
 
     if (node.nodeType !== Node.ELEMENT_NODE) {
@@ -246,9 +208,7 @@
     };
   }
 
-  /*
-   * 保存データから、文字と許可した色だけを画面に作り直します。
-   */
+  /** 保存データから、文字と許可した色だけを作り直す */
   function decodeNode(data) {
     if (!data || typeof data !== 'object') {
       throw new Error('色情報の形式が不正です');
@@ -297,16 +257,16 @@
     return nodes.map(decodeNode);
   }
 
-  /*
-   * 保存前に、作り直した画面の本文が元の本文と一致するか確認します。
-   * 一致しない場合は、黙って保存せずに止めます。
+  /**
+   * 保存前に、作り直した本文が元の本文と一致するか確認する。
+   * 一致しない場合は保存を止める。
    */
-  function buildSafeSnapshot() {
+  function buildSafeSnapshot(editor) {
     const originalText = editor.innerText;
     const nodes = Array.from(editor.childNodes).map(encodeNode);
 
     const mirror = document.createElement('div');
-    mirror.className = 'episode-one-test-editor';
+    mirror.className = 'episode-color-editor';
 
     mirror.style.position = 'fixed';
     mirror.style.left = '-10000px';
@@ -327,69 +287,204 @@
     }
 
     if (restoredText !== originalText) {
-      throw new Error(
-        '改行または文章を同じ形で読み戻せないため、保存を中止しました'
-      );
+      throw new Error('改行または文章を同じ形で読み戻せません');
     }
 
-    return {
-      text: originalText,
-      nodes
-    };
+    return { text: originalText, nodes };
   }
 
-  function renderPlainText(text) {
-    editor.replaceChildren(
+  function renderPlainText(i, text) {
+    editors[i].replaceChildren(
       document.createTextNode(String(text || ''))
     );
   }
 
-  /*
-   * 旧記録は色なしで表示します。
-   * 今回と異なる形式の色情報がある場合は、上書き保存を止めます。
-   */
-  function showEpisode(episode) {
+  /** 旧記録は標準色で開き、未対応の色情報は上書きを止める */
+  function showEpisode(i, episode) {
     const text = String((episode && episode.event) || '');
     const stored = episode && episode.eventColors;
 
-    unsupportedStoredColors = false;
-    selectedRange = null;
-    say('');
+    unsupported[i] = false;
+    selectedRanges[i] = null;
+    say(i, '');
 
-    if (!Array.isArray(stored) || stored.length === 0) {
-      renderPlainText(text);
+    if (stored == null || (Array.isArray(stored) && stored.length === 0)) {
+      renderPlainText(i, text);
+      return;
+    }
+
+    if (!Array.isArray(stored) || stored.length !== 1) {
+      unsupported[i] = true;
+      renderPlainText(i, text);
+      say(i, '未対応の色情報があるため、この記録の保存を停止します。');
       return;
     }
 
     const saved = stored[0];
 
     if (
-      stored.length !== 1 ||
       !saved ||
       saved.format !== 'safe-tree-v1' ||
       typeof saved.text !== 'string' ||
       !Array.isArray(saved.nodes) ||
       saved.text.trim() !== text
     ) {
-      unsupportedStoredColors = true;
-      renderPlainText(text);
-      say('未対応の色情報があるため、この記録の保存を停止します。');
+      unsupported[i] = true;
+      renderPlainText(i, text);
+      say(i, '未対応の色情報があるため、この記録の保存を停止します。');
       return;
     }
 
     try {
-      editor.replaceChildren(...decodeNodes(saved.nodes));
+      editors[i].replaceChildren(...decodeNodes(saved.nodes));
     } catch (err) {
-      unsupportedStoredColors = true;
-      renderPlainText(text);
+      unsupported[i] = true;
+      renderPlainText(i, text);
       console.error('色情報を開けませんでした', err);
-      say('色情報を開けないため、この記録の保存を停止します。');
+      say(i, '色情報を開けないため、この記録の保存を停止します。');
     }
   }
 
-  /*
-   * 文字を選択した範囲を覚えます。
-   */
+  function applyColor(i, kind) {
+    const editor = editors[i];
+    const range = selectedRanges[i];
+
+    if (composing) {
+      say(i, '日本語変換を確定してから色を選んでください。');
+      return;
+    }
+
+    if (
+      !range ||
+      range.collapsed ||
+      !editor.contains(range.startContainer) ||
+      !editor.contains(range.endContainer)
+    ) {
+      say(i, 'この欄の文字を長押しして選択してください。');
+      return;
+    }
+
+    const isDark = window.matchMedia(
+      '(prefers-color-scheme: dark)'
+    ).matches;
+
+    const colors = {
+      red: isDark ? '#ff9b94' : '#b42318',
+      blue: isDark ? '#8ab8ff' : '#175cd3',
+      normal: getComputedStyle(editor).color
+    };
+
+    editor.focus();
+
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    document.execCommand('styleWithCSS', false, true);
+
+    const changed = document.execCommand(
+      'foreColor',
+      false,
+      colors[kind]
+    );
+
+    selectedRanges[i] = null;
+
+    say(
+      i,
+      changed
+        ? '色を変更しました。記録はまだ保存されていません。'
+        : '色を変更できませんでした。'
+    );
+  }
+
+  /** 出来事①〜③それぞれに編集欄を作る */
+  INDEXES.forEach((i) => {
+    const panel = document.createElement('div');
+
+    panel.innerHTML = `
+      <p class="episode-color-note">
+        🧪 出来事${i}：文字色テスト（3欄対応版）
+      </p>
+
+      <div
+        id="episode-color-editor-${i}"
+        class="episode-color-editor"
+        contenteditable="true"
+        role="textbox"
+        aria-label="出来事${i}"
+        aria-multiline="true"
+      ></div>
+
+      <div class="episode-color-buttons">
+        <button type="button" data-test-pick="red">🔴 赤</button>
+        <button type="button" data-test-pick="blue">🔵 青</button>
+        <button type="button" data-test-pick="normal">標準色</button>
+      </div>
+
+      <p class="episode-color-status" aria-live="polite"></p>
+    `;
+
+    fields[i].insertAdjacentElement('afterend', panel);
+
+    // 元の欄は既存の処理との連携に使う
+    fields[i].required = false;
+    fields[i].hidden = true;
+
+    const editor = panel.querySelector('.episode-color-editor');
+
+    editors[i] = editor;
+    statuses[i] = panel.querySelector('.episode-color-status');
+
+    editor.addEventListener('input', () => {
+      selectedRanges[i] = null;
+    });
+
+    editor.addEventListener('compositionstart', () => {
+      composing = true;
+    });
+
+    editor.addEventListener('compositionend', () => {
+      composing = false;
+    });
+
+    // テストでは貼り付け元の書式を持ち込まず、文字だけを入れる
+    editor.addEventListener('paste', (event) => {
+      event.preventDefault();
+
+      const text = event.clipboardData
+        ? event.clipboardData.getData('text/plain')
+        : '';
+
+      if (!text) {
+        say(i, '貼り付ける文章を取得できませんでした。');
+        return;
+      }
+
+      const inserted = document.execCommand('insertText', false, text);
+
+      if (!inserted) {
+        say(i, '貼り付けできませんでした。');
+      }
+    });
+
+    editor.addEventListener('drop', (event) => {
+      event.preventDefault();
+      say(i, 'このテストではドラッグ＆ドロップを使えません。');
+    });
+
+    panel.querySelectorAll('[data-test-pick]').forEach((button) => {
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+      });
+
+      button.addEventListener('click', () => {
+        applyColor(i, button.dataset.testPick);
+      });
+    });
+  });
+
+  /** 選択範囲を、出来事ごとに記憶する */
   document.addEventListener('selectionchange', () => {
     const selection = window.getSelection();
 
@@ -397,161 +492,81 @@
 
     const range = selection.getRangeAt(0);
 
-    if (
-      !range.collapsed &&
-      editor.contains(range.startContainer) &&
-      editor.contains(range.endContainer)
-    ) {
-      selectedRange = range.cloneRange();
-    }
-  });
+    if (range.collapsed) return;
 
-  editor.addEventListener('input', () => {
-    selectedRange = null;
-  });
-
-  editor.addEventListener('compositionstart', () => {
-    composing = true;
-  });
-
-  editor.addEventListener('compositionend', () => {
-    composing = false;
-  });
-
-  /*
-   * テストでは、貼り付け元のHTMLや書式を持ち込まず、
-   * 文字だけを入力します。
-   */
-  editor.addEventListener('paste', (event) => {
-    event.preventDefault();
-
-    const text = event.clipboardData
-      ? event.clipboardData.getData('text/plain')
-      : '';
-
-    if (!text) {
-      say('貼り付ける文章を取得できませんでした。');
-      return;
-    }
-
-    const inserted = document.execCommand('insertText', false, text);
-
-    if (!inserted) {
-      say('貼り付けできませんでした。操作結果を教えてください。');
-    }
-  });
-
-  editor.addEventListener('drop', (event) => {
-    event.preventDefault();
-    say('このテストではドラッグ＆ドロップを使えません。');
-  });
-
-  panel.querySelectorAll('[data-test-pick]').forEach((button) => {
-    button.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-    });
-
-    button.addEventListener('click', () => {
-      if (composing) {
-        say('日本語変換を確定してから色を選んでください。');
-        return;
-      }
-
+    INDEXES.forEach((i) => {
       if (
-        !selectedRange ||
-        selectedRange.collapsed ||
-        !editor.contains(selectedRange.startContainer) ||
-        !editor.contains(selectedRange.endContainer)
+        editors[i].contains(range.startContainer) &&
+        editors[i].contains(range.endContainer)
       ) {
-        say('先に出来事①の文字を長押しして選択してください。');
-        return;
+        selectedRanges[i] = range.cloneRange();
       }
-
-      const isDark = window.matchMedia(
-        '(prefers-color-scheme: dark)'
-      ).matches;
-
-      const colors = {
-        red: isDark ? '#ff9b94' : '#b42318',
-        blue: isDark ? '#8ab8ff' : '#175cd3',
-        normal: getComputedStyle(editor).color
-      };
-
-      editor.focus();
-
-      const selection = window.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(selectedRange);
-
-      document.execCommand('styleWithCSS', false, true);
-
-      const changed = document.execCommand(
-        'foreColor',
-        false,
-        colors[button.dataset.testPick]
-      );
-
-      selectedRange = null;
-
-      say(
-        changed
-          ? '色を変更しました。記録はまだ保存されていません。'
-          : '色を変更できませんでした。'
-      );
     });
   });
 
-  /*
-   * 思考記録の新規・編集画面を開く処理につなぎます。
-   */
+  /** 記録を開くとき・出来事を追加削除したときの表示 */
   setEpisodesToForm = function (episodes) {
     const result = originalSetEpisodesToForm(episodes);
 
-    const first = Array.isArray(episodes) && episodes[0]
-      ? episodes[0]
-      : { event: '' };
+    const list = Array.isArray(episodes) && episodes.length > 0
+      ? episodes
+      : [{ event: '' }];
 
-    showEpisode(first);
+    INDEXES.forEach((i) => {
+      showEpisode(i, list[i - 1]);
+    });
+
     return result;
   };
 
-  /*
-   * 保存、出来事の追加・削除の処理につなぎます。
-   * 出来事①以外は、既存の処理が返した内容をそのまま使います。
-   */
+  /** 保存・出来事の追加削除の前に、表示中の欄を読み取る */
   getEpisodesFromForm = function () {
     if (composing) {
       fail('日本語変換を確定してから保存・追加してください。');
     }
 
-    if (unsupportedStoredColors) {
-      fail('未対応の色情報があるため、保存を中止しました。');
-    }
+    const visible = INDEXES.filter((i) => i === 1 || !boxes[i].hidden);
 
-    let snapshot;
+    const snapshots = visible.map((i) => {
+      if (unsupported[i]) {
+        fail(
+          `出来事${i}に未対応の色情報があるため、中止しました。`,
+          i
+        );
+      }
 
-    try {
-      snapshot = buildSafeSnapshot();
-    } catch (err) {
-      console.error('文字色テスト：保存前の確認に失敗', err);
-      fail('文章または改行を確認できないため、保存を中止しました。');
-    }
+      try {
+        return buildSafeSnapshot(editors[i]);
+      } catch (err) {
+        console.error(`出来事${i}の確認に失敗`, err);
 
-    // 既存の処理が読むtextareaにも、文字列を反映します
-    field.value = snapshot.text;
+        return fail(
+          `出来事${i}の文章または改行を確認できないため、中止しました。`,
+          i
+        );
+      }
+    });
 
+    // 既存処理が読むtextareaにも本文を反映する
+    visible.forEach((i, position) => {
+      fields[i].value = snapshots[position].text;
+    });
+
+    // 分析3項目、移行済みの印などは、既存の処理から取得する
     const episodes = originalGetEpisodesFromForm();
 
-    if (!episodes[0]) {
-      fail('出来事①を読み取れないため、保存を中止しました。');
+    if (episodes.length !== visible.length) {
+      fail('出来事の件数が一致しないため、中止しました。');
     }
 
-    episodes[0].event = snapshot.text.trim();
-    episodes[0].eventColors = [{
-      format: 'safe-tree-v1',
-      text: snapshot.text,
-      nodes: snapshot.nodes
-    }];
+    snapshots.forEach((snapshot, position) => {
+      episodes[position].event = snapshot.text.trim();
+      episodes[position].eventColors = [{
+        format: 'safe-tree-v1',
+        text: snapshot.text,
+        nodes: snapshot.nodes
+      }];
+    });
 
     return episodes;
   };
