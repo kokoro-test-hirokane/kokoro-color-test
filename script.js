@@ -2696,6 +2696,128 @@ async function getThoughtsInPeriod(dFrom, dTo) {
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
+/**
+ * 期間分析用に、出来事の文章と色情報を表示する。
+ * 色の情報を確認できない場合は、本文を標準色で返す。
+ * 保存データは変更しない。
+ */
+function buildColoredPeriodEventHtml(episode) {
+  const text = String((episode && episode.event) || '');
+  const colors = episode && episode.eventColors;
+
+  // 色のない記録は、従来どおり文字として表示する
+  if (!Array.isArray(colors) || colors.length === 0) {
+    return escapeHtml(text);
+  }
+
+  const saved = colors[0];
+
+  if (
+    colors.length !== 1 ||
+    !saved ||
+    saved.format !== 'safe-tree-v1' ||
+    typeof saved.text !== 'string' ||
+    !Array.isArray(saved.nodes) ||
+    saved.text.trim() !== text
+  ) {
+    console.warn('期間分析：色情報を確認できないため、標準色で表示します');
+    return escapeHtml(text);
+  }
+
+  let nodeCount = 0;
+
+  function createSafeNode(data, depth) {
+    nodeCount++;
+
+    // 異常に大きい・深いデータは処理を止める
+    if (nodeCount > 20000 || depth > 100) {
+      throw new Error('色情報の構造が大きすぎます');
+    }
+
+    if (!data || typeof data !== 'object') {
+      throw new Error('色情報の形式が不正です');
+    }
+
+    if (data.type === 'text') {
+      if (typeof data.value !== 'string') {
+        throw new Error('文章データの形式が不正です');
+      }
+
+      return document.createTextNode(data.value);
+    }
+
+    if (data.type === 'break') {
+      return document.createElement('br');
+    }
+
+    if (
+      (data.type !== 'block' && data.type !== 'inline') ||
+      !Array.isArray(data.children)
+    ) {
+      throw new Error('色情報の要素が不正です');
+    }
+
+    const element = document.createElement(
+      data.type === 'block' ? 'div' : 'span'
+    );
+
+    // 保存された任意の属性は使わず、3種類の色名だけを受け入れる
+    if (['red', 'blue', 'normal'].includes(data.color)) {
+      element.dataset.colorKind = data.color;
+    }
+
+    data.children.forEach((child) => {
+      element.appendChild(createSafeNode(child, depth + 1));
+    });
+
+    return element;
+  }
+
+  let mirror = null;
+
+  try {
+    mirror = document.createElement('div');
+    mirror.className = 'period-colored-event';
+
+    mirror.style.position = 'fixed';
+    mirror.style.left = '-10000px';
+    mirror.style.top = '0';
+    mirror.style.opacity = '0';
+    mirror.style.pointerEvents = 'none';
+    mirror.style.width = '320px';
+    mirror.style.whiteSpace = 'pre-wrap';
+
+    saved.nodes.forEach((node) => {
+      mirror.appendChild(createSafeNode(node, 0));
+    });
+
+    document.body.appendChild(mirror);
+
+    // 色データから作り直した文章と、保存時の文章を照合する
+    if (mirror.innerText !== saved.text) {
+      throw new Error('読み戻した文章または改行が一致しません');
+    }
+
+    // 本文の前後に空白・改行がある場合は、
+    // 現在の本文表示との違いを避けるため標準色にする
+    if (saved.text !== text) {
+      throw new Error('保存時の文章と表示用本文に差があります');
+    }
+
+    // 許可した要素と文字だけで組み立てた表示用HTML
+    return mirror.innerHTML;
+  } catch (err) {
+    console.warn(
+      '期間分析：色付き表示を確認できないため、標準色で表示します',
+      err
+    );
+
+    return escapeHtml(text);
+  } finally {
+    if (mirror) mirror.remove();
+  }
+}
+
 /** 対象日数・出来事数・平均スコア・本文を、期間に合わせて更新する */
 async function updatePeriodReferenceUI() {
   periodEventCopyCache = null; // 前の期間のコピー内容を消す
@@ -2756,7 +2878,10 @@ async function updatePeriodReferenceUI() {
           : '';
         return `
         <div class="period-ref-ep-item">
-          ${row('⑨ 出来事', ep.event || '')}
+          ${ep.event
+            ? `<div class="period-ref-card-body period-colored-event"><strong>⑨ 出来事${no}：</strong>${buildColoredPeriodEventHtml(ep)}</div>`
+            : ''}
+
           ${row('⑩ 自分を褒める', ep.praise)}
           ${row('共通点', ep.common, 'period-ref-analysis')}
           ${row('気づき', ep.insight, 'period-ref-analysis')}
