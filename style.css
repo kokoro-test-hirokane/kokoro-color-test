@@ -1812,3 +1812,25 @@ textarea.episode-analysis-input::placeholder {
   -webkit-appearance: none;
   appearance: none;
 }
+/* テスト版：期間分析で出来事の文字色を表示 */
+.period-colored-event [data-color-kind="red"] {
+  color: #b42318;
+}
+
+.period-colored-event [data-color-kind="blue"] {
+  color: #175cd3;
+}
+
+.period-colored-event [data-color-kind="normal"] {
+  color: var(--color-text, #222);
+}
+
+@media (prefers-color-scheme: dark) {
+  .period-colored-event [data-color-kind="red"] {
+    color: #ff9b94;
+  }
+
+  .period-colored-event [data-color-kind="blue"] {
+    color: #8ab8ff;
+  }
+}
