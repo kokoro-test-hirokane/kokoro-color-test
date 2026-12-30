@@ -3498,12 +3498,24 @@ function getAdviceItems(record) {
   if (!record) return [];
 
   if (Array.isArray(record.items)) {
-    return record.items.map((item) => ({
-      title: String((item && item.title) || ''),
-      content: String((item && item.content) || ''),
-      practice: String((item && item.practice) || '')
-    }));
-  }
+    return record.items.map((item) => {
+      const result = {
+        title: String((item && item.title) || ''),
+        content: String((item && item.content) || ''),
+        practice: String((item && item.practice) || '')
+      };
+
+      // 色の情報がある場合は、読み取り時に引き継ぐ
+      if (
+        item &&
+        Object.prototype.hasOwnProperty.call(item, 'contentColors')
+      ) {
+        result.contentColors = item.contentColors;
+      }
+
+      return result;
+    });
+
 
   return [{
     title: String(record.title || ''),
