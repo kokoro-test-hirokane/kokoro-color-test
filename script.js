@@ -3515,7 +3515,7 @@ function getAdviceItems(record) {
 
       return result;
     });
-
+}
 
   return [{
     title: String(record.title || ''),
