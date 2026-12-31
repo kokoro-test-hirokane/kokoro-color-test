@@ -298,7 +298,86 @@
       document.createTextNode(String(text || ''))
     );
   }
+  /**
+   * 保存された色情報から文章を作り直し、
+   * 保存時と同じ文章・改行になるか確認する。
+   *
+   * 一致しない場合はエラーにし、上書き保存を止める。
+   */
+  function checkStoredEpisodeText(saved, editor) {
+    let count = 0;
 
+    function validateNode(node, depth) {
+      count++;
+
+      if (count > 20000 || depth > 100) {
+        throw new Error('色情報の構造が大きすぎます');
+      }
+
+      if (!node || typeof node !== 'object') {
+        throw new Error('色情報の形式が不正です');
+      }
+
+      if (node.type === 'text') {
+        if (typeof node.value !== 'string') {
+          throw new Error('文章データの形式が不正です');
+        }
+        return;
+      }
+
+      if (node.type === 'break') return;
+
+      if (
+        !['block', 'inline'].includes(node.type) ||
+        !Array.isArray(node.children)
+      ) {
+        throw new Error('未対応の色情報があります');
+      }
+
+      if (
+        node.color != null &&
+        !['', 'red', 'blue', 'normal'].includes(node.color)
+      ) {
+        throw new Error('未対応の色があります');
+      }
+
+      node.children.forEach((child) => {
+        validateNode(child, depth + 1);
+      });
+    }
+
+    if (!Array.isArray(saved.nodes)) {
+      throw new Error('色情報の形式が不正です');
+    }
+
+    saved.nodes.forEach((node) => {
+      validateNode(node, 0);
+    });
+
+    const mirror = document.createElement('div');
+    mirror.className = 'episode-color-editor';
+
+    mirror.style.position = 'fixed';
+    mirror.style.left = '-10000px';
+    mirror.style.top = '0';
+    mirror.style.opacity = '0';
+    mirror.style.pointerEvents = 'none';
+    mirror.style.width =
+      `${editor.getBoundingClientRect().width || 320}px`;
+
+    mirror.append(...decodeNodes(saved.nodes));
+    document.body.appendChild(mirror);
+
+    try {
+      if (mirror.innerText !== saved.text) {
+        throw new Error(
+          '保存時と読み戻し時の文章または改行が一致しません'
+        );
+      }
+    } finally {
+      mirror.remove();
+    }
+  }
   /** 旧記録は標準色で開き、未対応の色情報は上書きを止める */
   function showEpisode(i, episode) {
     const text = String((episode && episode.event) || '');
@@ -336,7 +415,9 @@
     }
 
     try {
+      checkStoredEpisodeText(saved, editors[i]);
       editors[i].replaceChildren(...decodeNodes(saved.nodes));
+
     } catch (err) {
       unsupported[i] = true;
       renderPlainText(i, text);
