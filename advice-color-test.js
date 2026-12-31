@@ -284,10 +284,135 @@
    * valid: 今回扱える色データ
    * invalid: 不明な形式、または本文との不一致
    */
+   /*
+   * 保存時の文章の改行を保ったまま、
+   * 色データを文字の順番に合わせて並べ直します。
+   *
+   * 改行以外の文字が1つでも違う場合はエラーにします。
+   */
+  function buildFlatAdviceNodes(text, nodes) {
+    const characters = [];
+    let nodeCount = 0;
+
+    function walk(data, inheritedColor, depth) {
+      nodeCount++;
+
+      if (nodeCount > 20000 || depth > 100) {
+        throw new Error('色情報の構造が大きすぎます');
+      }
+
+      if (!data || typeof data !== 'object') {
+        throw new Error('色情報の形式が不正です');
+      }
+
+      if (data.type === 'text') {
+        if (typeof data.value !== 'string') {
+          throw new Error('文章データの形式が不正です');
+        }
+
+        for (const character of data.value) {
+          if (character !== '\n' && character !== '\r') {
+            characters.push({
+              character,
+              color: inheritedColor
+            });
+          }
+        }
+
+        return;
+      }
+
+      if (data.type === 'break') {
+        return;
+      }
+
+      if (
+        !['block', 'inline'].includes(data.type) ||
+        !Array.isArray(data.children)
+      ) {
+        throw new Error('未対応の色情報があります');
+      }
+
+      if (
+        data.color != null &&
+        !['', 'red', 'blue', 'normal'].includes(data.color)
+      ) {
+        throw new Error('未対応の色が含まれています');
+      }
+
+      const color = ['red', 'blue', 'normal'].includes(data.color)
+        ? data.color
+        : inheritedColor;
+
+      data.children.forEach((child) => {
+        walk(child, color, depth + 1);
+      });
+    }
+
+    nodes.forEach((node) => {
+      walk(node, 'normal', 0);
+    });
+
+    const runs = [];
+    let position = 0;
+
+    for (const character of text) {
+      let color = 'normal';
+
+      // 改行は、保存時の文章からそのまま復元する
+      if (character !== '\n' && character !== '\r') {
+        const found = characters[position];
+
+        if (!found || found.character !== character) {
+          throw new Error('文章と色情報の文字が一致しません');
+        }
+
+        color = found.color;
+        position++;
+      }
+
+      const last = runs[runs.length - 1];
+
+      if (last && last.color === color) {
+        last.text += character;
+      } else {
+        runs.push({ text: character, color });
+      }
+    }
+
+    if (position !== characters.length) {
+      throw new Error('色情報に余分な文字があります');
+    }
+
+    return runs.map((run) => {
+      if (run.color === 'normal') {
+        return {
+          type: 'text',
+          value: run.text
+        };
+      }
+
+      return {
+        type: 'inline',
+        color: run.color,
+        children: [{
+          type: 'text',
+          value: run.text
+        }]
+      };
+    });
+  }
+
+  /*
+   * 保存済みの助言の色情報を確認します。
+   * 読み取り時に表示用データを作るだけで、
+   * 保存済みデータはここでは書き換えません。
+   */
   function inspectStoredColors(item) {
     const content = String((item && item.content) || '');
     const colors = item && item.contentColors;
 
+    // 色のない従来の助言
     if (
       colors == null ||
       (Array.isArray(colors) && colors.length === 0)
@@ -312,22 +437,25 @@
     }
 
     try {
-      const rebuiltText = textFromNodes(saved.nodes, 320);
-
-      if (rebuiltText !== saved.text) {
-        return { state: 'invalid', content };
-      }
+      const flatNodes = buildFlatAdviceNodes(
+        saved.text,
+        saved.nodes
+      );
 
       return {
         state: 'valid',
         content,
-        saved
+        saved: {
+          ...saved,
+          nodes: flatNodes
+        }
       };
     } catch (err) {
       console.warn('助言の色情報を確認できませんでした', err);
       return { state: 'invalid', content };
     }
   }
+
 
   /*
    * 色付き本文を表示用HTMLにします。
