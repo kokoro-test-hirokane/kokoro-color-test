@@ -2697,22 +2697,24 @@ async function getThoughtsInPeriod(dFrom, dTo) {
 }
 
 /**
- * 期間分析用に、出来事の文章と色情報を表示する。
- * 色の情報を確認できない場合は、本文を標準色で返す。
- * 保存データは変更しない。
+ * 期間分析で、保存済みの出来事を色付きで表示する。
+ *
+ * 保存時の文章・改行を使い、色は文字の順番に合わせる。
+ * 文字が一致しない場合は、記録を変更せず標準色で表示する。
  */
 function buildColoredPeriodEventHtml(episode) {
   const text = String((episode && episode.event) || '');
   const colors = episode && episode.eventColors;
 
-  // 色のない記録は、従来どおり文字として表示する
-  if (!Array.isArray(colors) || colors.length === 0) {
+  // 色のない記録は、通常の文字として表示
+  if (colors == null || (Array.isArray(colors) && colors.length === 0)) {
     return escapeHtml(text);
   }
 
-  const saved = colors[0];
+  const saved = Array.isArray(colors) ? colors[0] : null;
 
   if (
+    !Array.isArray(colors) ||
     colors.length !== 1 ||
     !saved ||
     saved.format !== 'safe-tree-v1' ||
@@ -2720,103 +2722,136 @@ function buildColoredPeriodEventHtml(episode) {
     !Array.isArray(saved.nodes) ||
     saved.text.trim() !== text
   ) {
-    console.warn('期間分析：色情報を確認できないため、標準色で表示します');
+    console.warn('期間分析：色情報を確認できないため標準色で表示します');
     return escapeHtml(text);
   }
-
-  let nodeCount = 0;
-
-  function createSafeNode(data, depth) {
-    nodeCount++;
-
-    // 異常に大きい・深いデータは処理を止める
-    if (nodeCount > 20000 || depth > 100) {
-      throw new Error('色情報の構造が大きすぎます');
-    }
-
-    if (!data || typeof data !== 'object') {
-      throw new Error('色情報の形式が不正です');
-    }
-
-    if (data.type === 'text') {
-      if (typeof data.value !== 'string') {
-        throw new Error('文章データの形式が不正です');
-      }
-
-      return document.createTextNode(data.value);
-    }
-
-    if (data.type === 'break') {
-      return document.createElement('br');
-    }
-
-    if (
-      (data.type !== 'block' && data.type !== 'inline') ||
-      !Array.isArray(data.children)
-    ) {
-      throw new Error('色情報の要素が不正です');
-    }
-
-    const element = document.createElement(
-      data.type === 'block' ? 'div' : 'span'
-    );
-
-    // 保存された任意の属性は使わず、3種類の色名だけを受け入れる
-    if (['red', 'blue', 'normal'].includes(data.color)) {
-      element.dataset.colorKind = data.color;
-    }
-
-    data.children.forEach((child) => {
-      element.appendChild(createSafeNode(child, depth + 1));
-    });
-
-    return element;
-  }
-
-  let mirror = null;
 
   try {
-    mirror = document.createElement('div');
-    mirror.className = 'period-colored-event';
+    const characters = [];
+    let nodeCount = 0;
 
-    mirror.style.position = 'fixed';
-    mirror.style.left = '-10000px';
-    mirror.style.top = '0';
-    mirror.style.opacity = '0';
-    mirror.style.pointerEvents = 'none';
-    mirror.style.width = '320px';
-    mirror.style.whiteSpace = 'pre-wrap';
+    function walk(node, inheritedColor, depth) {
+      nodeCount++;
 
-    saved.nodes.forEach((node) => {
-      mirror.appendChild(createSafeNode(node, 0));
+      if (nodeCount > 20000 || depth > 100) {
+        throw new Error('色情報の構造が大きすぎます');
+      }
+
+      if (!node || typeof node !== 'object') {
+        throw new Error('色情報の形式が不正です');
+      }
+
+      if (node.type === 'text') {
+        if (typeof node.value !== 'string') {
+          throw new Error('文字データの形式が不正です');
+        }
+
+        for (const character of node.value) {
+          if (character !== '\n' && character !== '\r') {
+            characters.push({
+              character,
+              color: inheritedColor
+            });
+          }
+        }
+
+        return;
+      }
+
+      if (node.type === 'break') return;
+
+      if (
+        !['block', 'inline'].includes(node.type) ||
+        !Array.isArray(node.children)
+      ) {
+        throw new Error('未対応の色情報があります');
+      }
+
+      if (
+        node.color != null &&
+        !['', 'red', 'blue', 'normal'].includes(node.color)
+      ) {
+        throw new Error('未対応の色があります');
+      }
+
+      const color = ['red', 'blue', 'normal'].includes(node.color)
+        ? node.color
+        : inheritedColor;
+
+      node.children.forEach((child) => {
+        walk(child, color, depth + 1);
+      });
+    }
+
+    saved.nodes.forEach((node) => walk(node, 'normal', 0));
+
+    // 本文に保存されている前後の空白処理に合わせる範囲
+    const start = saved.text.length - saved.text.trimStart().length;
+    const end = saved.text.trimEnd().length;
+
+    const runs = [];
+    let position = 0;
+    let offset = 0;
+
+    for (const character of saved.text) {
+      const characterStart = offset;
+      offset += character.length;
+
+      let color = 'normal';
+
+      if (character !== '\n' && character !== '\r') {
+        const found = characters[position];
+
+        if (!found || found.character !== character) {
+          throw new Error('文章と色情報の文字が一致しません');
+        }
+
+        color = found.color;
+        position++;
+      }
+
+      // 保存された本文の前後で除かれた空白は表示しない
+      if (characterStart < start || characterStart >= end) {
+        continue;
+      }
+
+      const last = runs[runs.length - 1];
+
+      if (last && last.color === color) {
+        last.text += character;
+      } else {
+        runs.push({ text: character, color });
+      }
+    }
+
+    if (position !== characters.length) {
+      throw new Error('色情報に余分な文字があります');
+    }
+
+    // 指定した色と文字だけで表示用の要素を作る
+    const holder = document.createElement('div');
+
+    runs.forEach((run) => {
+      if (run.color === 'red' || run.color === 'blue') {
+        const span = document.createElement('span');
+        span.dataset.colorKind = run.color;
+        span.textContent = run.text;
+        holder.appendChild(span);
+      } else {
+        holder.appendChild(document.createTextNode(run.text));
+      }
     });
 
-    document.body.appendChild(mirror);
-
-    // 色データから作り直した文章と、保存時の文章を照合する
-    if (mirror.innerText !== saved.text) {
-      throw new Error('読み戻した文章または改行が一致しません');
-    }
-
-    // 本文の前後に空白・改行がある場合は、
-    // 現在の本文表示との違いを避けるため標準色にする
-    if (saved.text !== text) {
-      throw new Error('保存時の文章と表示用本文に差があります');
-    }
-
-    // 許可した要素と文字だけで組み立てた表示用HTML
-    return mirror.innerHTML;
+    return holder.innerHTML;
   } catch (err) {
     console.warn(
-      '期間分析：色付き表示を確認できないため、標準色で表示します',
+      '期間分析：色付き表示を確認できないため標準色で表示します',
       err
     );
-
     return escapeHtml(text);
-  } finally {
-    if (mirror) mirror.remove();
   }
 }
+
 
 /** 対象日数・出来事数・平均スコア・本文を、期間に合わせて更新する */
 async function updatePeriodReferenceUI() {
