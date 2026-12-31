@@ -1834,3 +1834,8 @@ textarea.episode-analysis-input::placeholder {
     color: #8ab8ff;
   }
 }
+
+/* テスト版：助言の元の入力欄は、hidden指定時に表示しない */
+#advice-items textarea[data-field="content"][hidden] {
+  display: none;
+}
