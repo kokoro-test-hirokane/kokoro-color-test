@@ -788,6 +788,9 @@
             </div>
           </details>`;
       })
-      .join('');
+            .join('');
   };
+
+  window.kokoroAdviceColorReady = true;
 })();
+
