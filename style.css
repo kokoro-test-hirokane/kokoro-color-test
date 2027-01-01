@@ -1812,7 +1812,8 @@ textarea.episode-analysis-input::placeholder {
   -webkit-appearance: none;
   appearance: none;
 }
-/* テスト版：期間分析で出来事の文字色を表示 */
+
+/* 期間分析：出来事の文字色 */
 .period-colored-event [data-color-kind="red"] {
   color: #b42318;
 }
@@ -1835,7 +1836,7 @@ textarea.episode-analysis-input::placeholder {
   }
 }
 
-/* テスト版：助言の元の入力欄は、hidden指定時に表示しない */
+/* 非表示にした、助言の元の入力欄を隠す */
 #advice-items textarea[data-field="content"][hidden] {
   display: none;
 }

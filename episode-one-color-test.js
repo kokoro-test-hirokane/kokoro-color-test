@@ -7,14 +7,24 @@
  * 本文は文字列として保存し、色情報を別に保存します。
  */
 (() => {
-  const TEST_HOST = 'kokoro-test-hirokane.github.io';
-  const TEST_PATH = '/kokoro-color-test/';
-  const INDEXES = [1, 2, 3];
+    const ALLOWED_LOCATIONS = [
+    {
+      host: 'kokoro-test-hirokane.github.io',
+      path: '/kokoro-color-test/'
+    },
+    {
+      host: 'hirokanekurihara.github.io',
+      path: '/mydiary-app/'
+    }
+  ];
 
-  if (
-    location.hostname !== TEST_HOST ||
-    !location.pathname.startsWith(TEST_PATH)
-  ) {
+  const INDEXES = [1, 2, 3];
+    
+  if (!ALLOWED_LOCATIONS.some((allowed) =>
+    location.hostname === allowed.host &&
+    location.pathname.startsWith(allowed.path)
+  )) {
+
     console.error('文字色テスト：テスト用URLではないため停止しました');
     return;
   }

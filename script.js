@@ -2191,7 +2191,12 @@ function getThoughtEpisodes(record) {
         praise: (ep && ep.praise) || ''
       };
       if (ep && ep.sourceKey) item.sourceKey = ep.sourceKey;   // ★移行元の印を引き継ぐ
-      if (ep && Array.isArray(ep.eventColors)) item.eventColors = ep.eventColors;
+            if (
+        ep &&
+        Object.prototype.hasOwnProperty.call(ep, 'eventColors')
+      ) {
+        item.eventColors = ep.eventColors;
+      }
       Object.assign(item, getEpisodeAnalysis(ep));             // ★追加：分析3項目も引き継ぐ
       return item;
 
@@ -2696,12 +2701,6 @@ async function getThoughtsInPeriod(dFrom, dTo) {
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-/**
- * 期間分析で、保存済みの出来事を色付きで表示する。
- *
- * 保存時の文章・改行を使い、色は文字の順番に合わせる。
- * 文字が一致しない場合は、記録を変更せず標準色で表示する。
- */
 function buildColoredPeriodEventHtml(episode) {
   const text = String((episode && episode.event) || '');
   const colors = episode && episode.eventColors;
@@ -2851,8 +2850,6 @@ function buildColoredPeriodEventHtml(episode) {
     return escapeHtml(text);
   }
 }
-
-
 /** 対象日数・出来事数・平均スコア・本文を、期間に合わせて更新する */
 async function updatePeriodReferenceUI() {
   periodEventCopyCache = null; // 前の期間のコピー内容を消す
@@ -3532,7 +3529,7 @@ async function dbBulkAddAdvices(records) {
 function getAdviceItems(record) {
   if (!record) return [];
 
-  if (Array.isArray(record.items)) {
+    if (Array.isArray(record.items)) {
     return record.items.map((item) => {
       const result = {
         title: String((item && item.title) || ''),
@@ -3540,7 +3537,6 @@ function getAdviceItems(record) {
         practice: String((item && item.practice) || '')
       };
 
-      // 色の情報がある場合は、読み取り時に引き継ぐ
       if (
         item &&
         Object.prototype.hasOwnProperty.call(item, 'contentColors')
@@ -3550,7 +3546,8 @@ function getAdviceItems(record) {
 
       return result;
     });
-}
+  }
+
 
   return [{
     title: String(record.title || ''),
