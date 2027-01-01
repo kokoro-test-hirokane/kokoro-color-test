@@ -406,20 +406,21 @@ function handlePinComplete() {
 }
 
 function unlockApp() {
-  // 色編集のどちらかが準備できていない場合は、
-  // 古い入力欄から色付き記録を上書きしないよう、起動を止めます。
+  // 色編集機能が準備できない場合は、
+  // 色付き記録を古い入力欄で上書きしないよう起動を止める。
   if (
     window.kokoroEpisodeColorReady !== true ||
     window.kokoroAdviceColorReady !== true
   ) {
-    const message = document.getElementById('pin-message');
+    // Face ID画面の途中でも、PIN画面に戻してメッセージを表示する。
+    setPinScreenUI('pin');
 
-    if (message) {
-      message.textContent =
-        '文字色機能を読み込めませんでした。通信を確認し、ページを再読み込みしてください。';
-    }
+    document.getElementById('pin-title').textContent =
+      'アプリを開けません';
 
-    // 新規PIN設定の直後に止まった場合も、再起動後はPIN確認にする
+    document.getElementById('pin-message').textContent =
+      '文字色機能を読み込めませんでした。通信を確認し、ページを再読み込みしてください。';
+
     pinState.current = '';
     pinState.firstPin = null;
     pinState.mode = 'verify';
