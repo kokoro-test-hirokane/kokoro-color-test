@@ -378,6 +378,127 @@
       mirror.remove();
     }
   }
+  /**
+   * 保存時の文章と改行を使い、色を文字の順番に合わせて組み直す。
+   * 改行以外の文字が一致しない場合は処理を止める。
+   * 保存済みデータ自体は変更しない。
+   */
+  function flattenStoredEpisode(saved) {
+    const characters = [];
+    let nodeCount = 0;
+
+    function walk(node, inheritedColor, depth) {
+      nodeCount++;
+
+      if (nodeCount > 20000 || depth > 100) {
+        throw new Error('色情報の構造が大きすぎます');
+      }
+
+      if (!node || typeof node !== 'object') {
+        throw new Error('色情報の形式が不正です');
+      }
+
+      if (node.type === 'text') {
+        if (typeof node.value !== 'string') {
+          throw new Error('文章データの形式が不正です');
+        }
+
+        for (const character of node.value) {
+          if (character !== '\n' && character !== '\r') {
+            characters.push({
+              character,
+              color: inheritedColor
+            });
+          }
+        }
+
+        return;
+      }
+
+      if (node.type === 'break') return;
+
+      if (
+        !['block', 'inline'].includes(node.type) ||
+        !Array.isArray(node.children)
+      ) {
+        throw new Error('未対応の色情報があります');
+      }
+
+      if (
+        node.color != null &&
+        !['', 'red', 'blue', 'normal'].includes(node.color)
+      ) {
+        throw new Error('未対応の色があります');
+      }
+
+      const color = ['red', 'blue', 'normal'].includes(node.color)
+        ? node.color
+        : inheritedColor;
+
+      node.children.forEach((child) => {
+        walk(child, color, depth + 1);
+      });
+    }
+
+    saved.nodes.forEach((node) => {
+      walk(node, 'normal', 0);
+    });
+
+    const runs = [];
+    let position = 0;
+
+    for (const character of saved.text) {
+      let color = 'normal';
+
+      // 改行は、保存時の文章からそのまま使う
+      if (character !== '\n' && character !== '\r') {
+        const found = characters[position];
+
+        if (!found || found.character !== character) {
+          throw new Error('文章と色情報の文字が一致しません');
+        }
+
+        color = found.color;
+        position++;
+      }
+
+      const last = runs[runs.length - 1];
+
+      if (last && last.color === color) {
+        last.text += character;
+      } else {
+        runs.push({ text: character, color });
+      }
+    }
+
+    if (position !== characters.length) {
+      throw new Error('色情報に余分な文字があります');
+    }
+
+    const nodes = runs.map((run) => {
+      if (run.color === 'normal') {
+        return {
+          type: 'text',
+          value: run.text
+        };
+      }
+
+      return {
+        type: 'inline',
+        color: run.color,
+        children: [{
+          type: 'text',
+          value: run.text
+        }]
+      };
+    });
+
+    return {
+      ...saved,
+      nodes
+    };
+  }
+  
   /** 旧記録は標準色で開き、未対応の色情報は上書きを止める */
   function showEpisode(i, episode) {
     const text = String((episode && episode.event) || '');
@@ -414,9 +535,21 @@
       return;
     }
 
-    try {
-      checkStoredEpisodeText(saved, editors[i]);
-      editors[i].replaceChildren(...decodeNodes(saved.nodes));
+    try {      let displayData = saved;
+
+      try {
+        // まず、保存時の構造をそのまま読み戻せるか確認
+        checkStoredEpisodeText(displayData, editors[i]);
+      } catch (firstError) {
+        // うまく再現できない場合、保存時の文章を基準に組み直す
+        displayData = flattenStoredEpisode(saved);
+
+        // 組み直した結果も、文章・改行が完全に一致するか確認
+        checkStoredEpisodeText(displayData, editors[i]);
+      }
+
+      editors[i].replaceChildren(...decodeNodes(displayData.nodes));
+
 
     } catch (err) {
       unsupported[i] = true;
