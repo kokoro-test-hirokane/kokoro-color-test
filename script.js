@@ -406,11 +406,37 @@ function handlePinComplete() {
 }
 
 function unlockApp() {
+  // 色編集のどちらかが準備できていない場合は、
+  // 古い入力欄から色付き記録を上書きしないよう、起動を止めます。
+  if (
+    window.kokoroEpisodeColorReady !== true ||
+    window.kokoroAdviceColorReady !== true
+  ) {
+    const message = document.getElementById('pin-message');
+
+    if (message) {
+      message.textContent =
+        '文字色機能を読み込めませんでした。通信を確認し、ページを再読み込みしてください。';
+    }
+
+    // 新規PIN設定の直後に止まった場合も、再起動後はPIN確認にする
+    pinState.current = '';
+    pinState.firstPin = null;
+    pinState.mode = 'verify';
+    renderPinDots();
+
+    console.error(
+      '文字色機能の準備を確認できないため、アプリの起動を停止しました'
+    );
+    return;
+  }
+
   document.getElementById('pin-screen').hidden = true;
   document.getElementById('app').hidden = false;
   initAppOnce();
-  switchView('view-write'); // ★追加：ロック解除後は必ず「書く」タブを表示する
+  switchView('view-write');
 }
+
 
 
 function resetPin() {
